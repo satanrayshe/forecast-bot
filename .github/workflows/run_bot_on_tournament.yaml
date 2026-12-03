@@ -1,0 +1,60 @@
+name: Forecast on tournaments
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "7,27,47 * * * *" # every 20 minutes; already-forecast questions are skipped
+
+# Never run two forecast jobs at once.
+concurrency:
+  group: forecast
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write # only used by the keep-alive step below
+
+jobs:
+  forecast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.3.0
+        with:
+          version: "0.13.1"
+      - name: Install dependencies
+        run: uv sync --frozen --no-dev
+      - name: Forecast new questions
+        run: uv run --frozen python main.py --mode tournament
+        env:
+          METACULUS_TOKEN: ${{ secrets.METACULUS_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          ASKNEWS_CLIENT_ID: ${{ secrets.ASKNEWS_CLIENT_ID }}
+          ASKNEWS_SECRET: ${{ secrets.ASKNEWS_SECRET }}
+          # Optional overrides, set under Settings -> Secrets and variables -> Actions -> Variables
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+          FORECASTER_MODELS: ${{ vars.FORECASTER_MODELS }}
+          FALLBACK_MODELS: ${{ vars.FALLBACK_MODELS }}
+          PARSER_MODELS: ${{ vars.PARSER_MODELS }}
+          RESEARCH_MODEL: ${{ vars.RESEARCH_MODEL }}
+          TOURNAMENTS: ${{ vars.TOURNAMENTS }}
+          MAX_QUESTIONS_PER_RUN: ${{ vars.MAX_QUESTIONS_PER_RUN }}
+          MIN_SECONDS_BETWEEN_CALLS: ${{ vars.MIN_SECONDS_BETWEEN_CALLS }}
+      # GitHub pauses scheduled workflows in public repos after 60 days without
+      # repository activity. Re-enabling the workflow through the API once a day
+      # keeps the schedule alive without making commits.
+      - name: Keep schedule alive
+        if: always() && github.event_name == 'schedule' && github.event.schedule == '7,27,47 * * * *'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(date -u +%H%M)" \< "0030" ]; then
+            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/run_bot_on_tournament.yaml/enable" || true
+          fi

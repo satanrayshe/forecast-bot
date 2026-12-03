@@ -1,0 +1,46 @@
+name: Test Bot
+
+# Forecasts one question of each type on the bot-testing-area tournament.
+# Fails unless every selected question gets a forecast posted.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: test-bot
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.3.0
+        with:
+          version: "0.13.1"
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Unit tests
+        run: uv run --frozen pytest -q tests
+      - name: Forecast on bot-testing-area
+        run: uv run --frozen python main.py --mode test_questions
+        env:
+          METACULUS_TOKEN: ${{ secrets.METACULUS_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          ASKNEWS_CLIENT_ID: ${{ secrets.ASKNEWS_CLIENT_ID }}
+          ASKNEWS_SECRET: ${{ secrets.ASKNEWS_SECRET }}
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+          FORECASTER_MODELS: ${{ vars.FORECASTER_MODELS }}
+          FALLBACK_MODELS: ${{ vars.FALLBACK_MODELS }}
+          PARSER_MODELS: ${{ vars.PARSER_MODELS }}
+          RESEARCH_MODEL: ${{ vars.RESEARCH_MODEL }}
+          TEST_MAX_QUESTIONS: ${{ vars.TEST_MAX_QUESTIONS }}

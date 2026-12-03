@@ -1,0 +1,16 @@
+This project is derived from the Metaculus bot template
+(https://github.com/Metaculus/metac-bot-template), which Metaculus publishes
+for tournament participants to fork and adapt. Parts of main.py (the
+conditional-question handling and the bound messages) and bot_helpers.py are
+adapted from that template.
+
+It depends on forecasting-tools (https://github.com/Metaculus/forecasting-tools),
+released under the MIT License.
+
+Ideas credited to earlier open-source tournament bots:
+- Mixing outside-view and inside-view forecasters in one ensemble:
+  https://github.com/Panshul42/Forecasting_Bot_Q2
+- Taking the median across different model families, and using prediction
+  market prices as research evidence:
+  https://github.com/rubicante/futureeval-2026-summer (MIT)
+No code was copied from those repositories.
