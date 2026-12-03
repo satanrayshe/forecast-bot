@@ -24,6 +24,27 @@ def _is_real_env(name: str) -> bool:
     return bool(val and val.strip() and val.strip() not in _PLACEHOLDER_ENV_VALUES)
 
 
+SECRET_ENV_NAMES = (
+    "METACULUS_TOKEN",
+    "GEMINI_API_KEY",
+    "OPENROUTER_API_KEY",
+    "ASKNEWS_CLIENT_ID",
+    "ASKNEWS_SECRET",
+    "ASKNEWS_API_KEY",
+)
+
+
+def clean_secret_env() -> None:
+    """Strip whitespace and stray byte-order marks from pasted keys."""
+    for name in SECRET_ENV_NAMES:
+        value = os.environ.get(name)
+        if value is None:
+            continue
+        cleaned = value.replace("﻿", "").strip().strip('"').strip("'")
+        if cleaned != value:
+            os.environ[name] = cleaned
+
+
 def silence_noisy_dependencies() -> None:
     """Call before importing forecasting_tools."""
     warnings.filterwarnings("ignore", message=r".*does not support cost tracking.*")

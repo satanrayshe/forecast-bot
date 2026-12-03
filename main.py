@@ -25,6 +25,7 @@ import dotenv
 
 from bot_helpers import (
     check_environment,
+    clean_secret_env,
     print_run_summary_banner,
     print_startup_banner,
     silence_noisy_dependencies,
@@ -32,6 +33,8 @@ from bot_helpers import (
 )
 
 silence_noisy_dependencies()
+dotenv.load_dotenv()
+clean_secret_env()
 
 from forecasting_tools import (  # noqa: E402
     BinaryQuestion,
@@ -59,7 +62,6 @@ from config import BotConfig, load_config  # noqa: E402
 from llm_pool import AllModelsExhausted, LlmPool  # noqa: E402
 from research import Researcher  # noqa: E402
 
-dotenv.load_dotenv()
 logger = logging.getLogger(__name__)
 
 TEST_TOURNAMENT = "bot-testing-area"
@@ -636,6 +638,7 @@ def main() -> int:
     args = parser.parse_args()
     run_mode: Literal["tournament", "test_questions"] = args.mode
 
+    clean_secret_env()
     config = load_config()
     check_environment(config, strict=True)
     publish = not args.dry_run

@@ -146,3 +146,11 @@ def test_pool_raises_when_everything_spent(monkeypatch):
     pool.spent_models.update({"a", "b"})
     with pytest.raises(AllModelsExhausted):
         asyncio.run(pool.complete("hi", ["a", "b"]))
+
+
+def test_clean_secret_env(monkeypatch):
+    from bot_helpers import clean_secret_env
+
+    monkeypatch.setenv("METACULUS_TOKEN", "\ufeffabc123 \r\n")
+    clean_secret_env()
+    assert os.environ["METACULUS_TOKEN"] == "abc123"
