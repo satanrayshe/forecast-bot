@@ -153,7 +153,8 @@ class BotConfig:
 # FutureEval id comes from forecasting-tools; the extra slugs are guesses for
 # the January 2027 season and are skipped quietly while they don't exist.
 # Override with TOURNAMENTS="minibench,<slug-or-id>,..." if Metaculus uses a
-# different slug.
+# different slug. The quarterly Market Pulse round accepts bots too; it comes
+# last so the benchmark questions get the free-tier budget first.
 DEFAULT_EXTRA_SEASON_SLUGS = ["spring-futureeval-2027", "winter-futureeval-2027"]
 
 
@@ -162,7 +163,8 @@ def default_tournaments() -> list[str]:
 
     seasonal = str(MetaculusClient.CURRENT_AI_COMPETITION_ID)
     minibench = str(MetaculusClient.CURRENT_MINIBENCH_ID)
-    ordered = [minibench, seasonal, *DEFAULT_EXTRA_SEASON_SLUGS]
+    market_pulse = str(MetaculusClient.CURRENT_MARKET_PULSE_ID)
+    ordered = [minibench, seasonal, *DEFAULT_EXTRA_SEASON_SLUGS, market_pulse]
     seen: list[str] = []
     for item in ordered:
         if item not in seen:
