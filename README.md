@@ -15,7 +15,8 @@ Every 20 minutes the *Forecast on tournaments* workflow runs `main.py`:
 
 1. **Find work.** It lists open questions in the current MiniBench round first,
    then the seasonal FutureEval tournament, and drops every question this bot
-   account has already forecast. Questions closing soonest go first. A run
+   account has already forecast. Benchmark questions are typically open for
+   only about three hours, which is why the workflow runs every 20 minutes. Questions closing soonest go first. A run
    handles at most 12 questions (`MAX_QUESTIONS_PER_RUN`) and stops after 45
    minutes; anything left is picked up by the next run.
 
