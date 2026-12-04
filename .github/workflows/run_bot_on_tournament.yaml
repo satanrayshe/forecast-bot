@@ -19,6 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
+      - name: Note the start time
+        run: echo "RUN_STARTED=$(date +%s)" >> "$GITHUB_ENV"
       - name: Check out repository
         uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -58,3 +60,41 @@ jobs:
           if [ "$(date -u +%H%M)" \< "0030" ]; then
             gh api -X PUT "repos/${{ github.repository }}/actions/workflows/run_bot_on_tournament.yaml/enable" || true
           fi
+      # Fallback for when GitHub's own timer does not fire. Scheduled runs can be
+      # delayed for hours or skipped entirely, and new questions only score if they
+      # are forecast while open. If no scheduled run has started in the last two
+      # hours, this run waits until 20 minutes after it began and then queues the
+      # next run itself (a workflow_dispatch from GITHUB_TOKEN does start a new run).
+      # The chain stops on its own once scheduled runs appear, and can be switched
+      # off with the repository variable SELF_CHAIN=off.
+      - name: Queue the next run if the schedule is not firing
+        if: always() && github.event_name != 'schedule' && vars.SELF_CHAIN != 'off'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WORKFLOW: run_bot_on_tournament.yaml
+        run: |
+          since=$(date -u -d '2 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          scheduled=$(gh api -X GET "repos/$REPO/actions/workflows/$WORKFLOW/runs" \
+            -f event=schedule -f "created=>$since" -f per_page=1 --jq '.total_count' || echo 0)
+          if [ "${scheduled:-0}" -gt 0 ]; then
+            echo "The schedule fired in the last two hours; not queueing a run."
+            exit 0
+          fi
+          wait_s=$(( 1200 - ( $(date +%s) - RUN_STARTED ) ))
+          if [ "$wait_s" -gt 0 ]; then
+            echo "Waiting ${wait_s}s before queueing the next run."
+            sleep "$wait_s"
+          fi
+          waiting=0
+          for state in queued pending waiting requested; do
+            n=$(gh api -X GET "repos/$REPO/actions/workflows/$WORKFLOW/runs" \
+              -f status="$state" -f per_page=1 --jq '.total_count' || echo 0)
+            waiting=$(( waiting + ${n:-0} ))
+          done
+          if [ "$waiting" -gt 0 ]; then
+            echo "A run is already waiting; not queueing another."
+            exit 0
+          fi
+          gh workflow run "$WORKFLOW" --repo "$REPO" --ref "${{ github.ref_name }}"
+          echo "Queued the next run."
