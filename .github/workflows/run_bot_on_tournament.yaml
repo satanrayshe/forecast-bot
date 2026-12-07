@@ -73,20 +73,31 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           WORKFLOW: run_bot_on_tournament.yaml
+          RUN_ID: ${{ github.run_id }}
         run: |
           wait_s=$(( 1200 - ( $(date +%s) - RUN_STARTED ) ))
           if [ "$wait_s" -gt 0 ]; then
             echo "Waiting ${wait_s}s before queueing the next run."
             sleep "$wait_s"
           fi
-          waiting=0
-          for state in queued pending waiting requested; do
-            n=$(gh api -X GET "repos/$REPO/actions/workflows/$WORKFLOW/runs" \
-              -f status="$state" -f per_page=1 --jq '.total_count' || echo 0)
-            waiting=$(( waiting + ${n:-0} ))
-          done
-          if [ "$waiting" -gt 0 ]; then
-            echo "A run is already waiting; not queueing another."
+          # Count other runs of this workflow that have not started yet. The
+          # status-filtered runs endpoint can report a run that no longer
+          # exists, so read the plain list of recent runs instead, and look
+          # twice before deciding not to queue.
+          others_waiting() {
+            n=$(gh api -X GET "repos/$REPO/actions/workflows/$WORKFLOW/runs" -f per_page=20 \
+              --jq "[.workflow_runs[] | select(.id != $RUN_ID and (.status == \"queued\" or .status == \"pending\" or .status == \"waiting\" or .status == \"requested\"))] | length" \
+              2>/dev/null | tail -n 1)
+            case "$n" in ''|*[!0-9]*) n=0 ;; esac
+            echo "$n"
+          }
+          n=$(others_waiting)
+          if [ "$n" -gt 0 ]; then
+            sleep 60
+            n=$(others_waiting)
+          fi
+          if [ "$n" -gt 0 ]; then
+            echo "Another run is already waiting; not queueing a second one."
             exit 0
           fi
           gh workflow run "$WORKFLOW" --repo "$REPO" --ref "${{ github.ref_name }}"
